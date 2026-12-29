@@ -1,5 +1,6 @@
 # BriefCove
 [Live Interactive Demo](https://brief-cove.vercel.app/)
+
 **Client projects, design reviews and billing for small studios.**
 
 ![Illustration of a sailboat passing a lighthouse in a sheltered cove](web/public/coast.webp)
