@@ -1,0 +1,5 @@
+.generated
+dist
+dist-preview
+.data
+node_modules

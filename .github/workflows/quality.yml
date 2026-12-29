@@ -1,0 +1,38 @@
+name: Application quality
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      database:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U ci -d test" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run verify
+      - name: Test PostgreSQL migrations and authorization
+        env:
+          TEST_DATABASE_URL: postgresql://ci:ephemeral_ci_only@localhost:5432/test
+        run: |
+          DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy
+          npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: docker build --tag briefcove:ci .

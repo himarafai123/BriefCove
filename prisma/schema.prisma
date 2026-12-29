@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../.generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  currency  String
+  demo      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  users     User[]
+  clients   Client[]
+  events    Event[]
+  invites   Invite[]
+}
+
+model User {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email        String    @unique
+  name         String
+  role         String
+  passwordHash String?
+  externalId   String?   @unique
+  clientId     String?
+  client       Client?   @relation(fields: [workspaceId, clientId], references: [workspaceId, id], onDelete: Restrict)
+  active       Boolean   @default(true)
+  sessions     Session[]
+  assignments  Task[]
+  notes        Comment[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, clientId])
+}
+
+model Session {
+  digest   String   @id
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastSeen DateTime @default(now())
+  expires  DateTime
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model Invite {
+  digest      String    @id
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  role        String
+  clientId    String?
+  client      Client?   @relation(fields: [workspaceId, clientId], references: [workspaceId, id], onDelete: Restrict)
+  expires     DateTime
+
+  @@unique([workspaceId, email])
+}
+
+model Client {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  email       String
+  contact     String
+  color       String
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+  projects    Project[]
+  users       User[]
+  invites     Invite[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, email])
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  workspaceId String
+  clientId    String
+  client      Client    @relation(fields: [workspaceId, clientId], references: [workspaceId, id], onDelete: Restrict)
+  name        String
+  description String
+  status      String
+  budget      Int
+  due         String
+  createdAt   DateTime  @default(now())
+  version     Int       @default(1)
+  tasks       Task[]
+  reviews     Review[]
+  invoices    Invoice[]
+  comments    Comment[]
+  expenses    Expense[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, clientId])
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  workspaceId String
+  projectId   String
+  project     Project  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  name        String
+  status      String
+  priority    String
+  due         String
+  minutes     Int      @default(0)
+  assigneeId  String
+  assignee    User     @relation(fields: [workspaceId, assigneeId], references: [workspaceId, id], onDelete: Restrict)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, projectId])
+  @@index([workspaceId, assigneeId, status])
+}
+
+model Review {
+  id          String      @id @default(uuid())
+  workspaceId String
+  projectId   String
+  project     Project     @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  name        String
+  description String
+  url         String
+  round       Int
+  status      String      @default("Pending")
+  feedback    String      @default("")
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  version     Int         @default(1)
+  attachment  Attachment?
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, projectId, name, round])
+}
+
+model Attachment {
+  id          String @id @default(uuid())
+  workspaceId String
+  reviewId    String @unique
+  review      Review @relation(fields: [workspaceId, reviewId], references: [workspaceId, id], onDelete: Cascade)
+  content     Bytes
+
+  @@unique([workspaceId, reviewId])
+}
+
+model Invoice {
+  id          String    @id @default(uuid())
+  workspaceId String
+  projectId   String
+  project     Project   @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  name        String
+  number      String
+  amount      Int
+  due         String
+  paidAt      DateTime?
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, projectId])
+}
+
+model Expense {
+  id          String   @id @default(uuid())
+  workspaceId String
+  projectId   String
+  project     Project  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  name        String
+  amount      Int
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, projectId])
+}
+
+model Comment {
+  id          String   @id @default(uuid())
+  workspaceId String
+  projectId   String
+  project     Project  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  authorId    String
+  author      User     @relation(fields: [workspaceId, authorId], references: [workspaceId, id], onDelete: Restrict)
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, projectId, createdAt])
+}
+
+model Event {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor       String
+  action      String
+  resourceId  String
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model EmailProof {
+  digest  String   @id
+  email   String
+  purpose String
+  expires DateTime
+
+  @@index([expires])
+  @@index([email, purpose])
+}
